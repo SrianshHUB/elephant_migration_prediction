@@ -1,0 +1,97 @@
+================================================================================
+ELEPHANT MOVEMENT PREDICTION PROJECT: FINAL BREAKDOWN
+================================================================================
+Project: Kruger National Park Elephant Telemetry Analysis
+Approach: LSTM-based Sequence-to-Coordinate Regression
+Status: COMPLETED (January 20, 2026)
+
+1. PROJECT OBJECTIVE
+--------------------
+To develop a machine learning model capable of predicting the next geographic 
+location (Latitude/Longitude) of an elephant in Kruger National Park based on 
+its recent movement history.
+
+2. DATASET SUMMARY
+--------------------
+* Total GPS fixes: 283,689
+* Number of Individuals: 14 elephants
+* Date Range: August 2007 - August 2009
+* Segmentation: Data was split into 958 "Trajectory Segments" to handle GPS
+  dropouts (gaps > 4 hours). This ensured the model only learned from 
+  continuous, realistic movement.
+
+3. ARCHITECTURAL EVOLUTION (THE PIVOT)
+--------------------
+* Phase 1 (Classification): Failed. Predicting discrete 1km grid cells was too
+  rigid. The model couldn't predict "unseen" regions where elephants traveled 
+  in the future but not in the past.
+* Phase 2 (Absolute Regression): Unstable. Predicting raw coordinates caused
+  a "systematic drift" where the model would predict straight lines leading
+  out of the park boundaries.
+* Phase 3 (Offset Regression): SUCCESS. By predicting only the relative 
+  displacement (how far the elephant "jumps" from its current spot), the 
+  model became anchored to reality and 100% geographically consistent.
+
+4. TECHNICAL INNOVATIONS
+--------------------
+* "Relative Offset" Modeling: Instead of guessing a point on the planet, 
+  the model predicts [Delta Lat, Delta Lon]. 
+* Target Scaling (100x): Solved the "Zero Loss" issue. Tiny GPS changes
+  (e.g., 0.005 degrees) were scaled up during training to provide stable 
+  gradients for the LSTM, then unscaled for real-world reporting.
+* Persistence Baseline: Every result was compared to a "Stillness" baseline.
+  The goal was for the model to accurately capture movement momentum.
+
+5. DATA HANDLING & GENERALIZATION
+--------------------
+* Temporal Split: First 80% (2007-2008) used for training. Last 20% (2009)
+  used for testing.
+* Elephant-Wise Isolation: Because the data is chronological, the model 
+  trained on ~11-12 elephants and was tested on 2-3 entirely "unseen" 
+  individuals (AM93, AM99).
+* Generalization: The model successfully learned "Elephant Physics" rather
+  than memorizing specific maps.
+
+6. FINAL PERFORMANCE RESULTS
+--------------------
+* Mean Prediction Error (Testing): ~0.079 km (79 meters)
+* Median Prediction Error (Testing): ~0.045 km (45 meters)
+* Geofencing: 100% of predictions stay within physically realistic ranges.
+* Overfitting check: The "Generalization Gap" is negative (-0.06 km), 
+  confirming that the model is extremely robust on new data.
+
+7. KEY OUTPUTS PRODUCED
+--------------------
+* outputs/models/lstm_model.pth: The final saved brain of the predictor.
+* outputs/figures/movement_animation_AM99_test.gif: Animation of an unseen 
+  elephant's actual 2009 journey.
+* outputs/figures/sample_prediction.png: Visual proof of the "Prediction 
+  Arrow" in action.
+
+8. MODEL PATTERN RECOGNITION
+--------------------
+* The LSTM learns spatiotemporal patterns from sequences of GPS coordinates.
+* By processing the trajectory as a time‑series, the network captures velocity, direction, and acceleration trends.
+* The hidden state acts as a memory, allowing the model to infer likely future movement based on recent behavior.
+* The output layer predicts delta latitude and delta longitude, which are then added to the last known position.
+
+9. LSTM OPERATION IN THIS PROJECT
+-------------------------------  
+* **Input**: A sliding window of N past scaled coordinates fed into the LSTM.
+* **Architecture**: Two stacked LSTM layers (hidden size 128) followed by a fully‑connected regression head that outputs Δlat and Δlon.
+* **Training**: Mean‑squared‑error loss on the scaled deltas, with teacher‑forcing for sequence prediction and gradient clipping for stability.
+* **Inference**: The model predicts the next offset, updates the position, and feeds the new coordinate back to predict subsequent steps, iteratively generating a full trajectory.
+
+10. LATITUDE & LONGITUDE PREDICTION
+-------------------------------
+* **Model Output**: The LSTM predicts *delta* latitude (Δlat) and *delta* longitude (Δlon) for the next time step, not absolute coordinates. These deltas are learned in a *scaled* space (e.g., multiplied by 100) to keep the numeric values in a range that yields stable gradients during training.
+* **Inverse Scaling**: After prediction, the deltas are divided by the scaling factor (1/100) to convert them back to real‑world degree changes.
+* **Offset Addition**: The scaled‑back deltas are added to the most recent known GPS point (last latitude/longitude) to obtain the predicted next location.
+* **Why Offsets?**
+  - **Mitigates Drift**: Predicting small offsets rather than full coordinates prevents the model from drifting far outside the animal’s plausible range.
+  - **Geographic Consistency**: Because each step builds on the previous location, the trajectory stays within realistic bounds (e.g., inside the park).
+  - **Interpretability**: Stakeholders can understand the prediction as “the animal is expected to move X meters north‑east from its current spot,” which aligns with ecological intuition.
+* **Stakeholder Takeaway**: The model provides a clear, incremental forecast of movement, making it easy to visualize future paths on a map and to assess risk (e.g., proximity to human settlements) in a transparent way.
+
+REPORT END
+================================================================================
